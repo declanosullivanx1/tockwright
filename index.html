@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<!--
+  Tockwright User Interface & Master Lifecycle View
+  UUIDv7: 019b5bfb-7d80-7000-8000-000000000007
+  SemVer: 10.0.0
+  Timestamp: 2026-12-26T12:10:00Z
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Tockwright | Rhythmic Engine</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0a0c0e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    :root {
+      --bg: #0a0c0e;
+      --surface: #14171c;
+      --border: #222730;
+      --accent: #00ffa3;
+      --accent-dim: rgba(0, 255, 163, 0.15);
+      --text: #f0f3f6;
+      --muted: #626c7d;
+      --warn: #ffb800;
+      --danger: #ff4d4d;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+    }
+
+    .container {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .visualizer-wrapper {
+      position: relative;
+      width: 120px;
+      height: 120px;
+      margin: 0 auto;
+    }
+
+    canvas#ring-canvas {
+      width: 120px;
+      height: 120px;
+      display: block;
+    }
+
+    .bpm-display {
+      font-size: 64px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -2px;
+    }
+
+    .bpm-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 36px;
+      background: transparent;
+      accent-color: var(--accent);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    button {
+      height: 52px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      background: #1e232b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.1s, transform 0.05s;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #000;
+      border: none;
+    }
+
+    .config-card {
+      background: #0f1216;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .config-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .config-row select, .config-row input[type="text"] {
+      background: #1a1e24;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    .hud-overlay {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      font-family: monospace;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <main class="container">
+    <div class="visualizer-wrapper">
+      <canvas id="ring-canvas" width="240" height="240" aria-hidden="true"></canvas>
+    </div>
+
+    <div>
+      <div id="bpm-readout" class="bpm-display">120</div>
+      <div class="bpm-label">BEATS PER MINUTE</div>
+    </div>
+
+    <input type="range" id="bpm-slider" min="30" max="300" value="120" step="1" aria-label="BPM Adjustment Slider">
+
+    <div class="controls-grid">
+      <button id="tap-btn" type="button">TAP TEMPO</button>
+      <button id="toggle-btn" class="primary" type="button">START</button>
+    </div>
+
+    <div class="config-card">
+      <div class="config-row">
+        <span>Meter / Signature</span>
+        <select id="meter-select">
+          <option value="4/4">4/4 Common</option>
+          <option value="3/4">3/4 Waltz</option>
+          <option value="6/8">6/8 Compound</option>
+          <option value="custom">Additive: 2+3+2/8</option>
+        </select>
+      </div>
+
+      <div class="config-row">
+        <span>Polyrhythm Overlay</span>
+        <select id="poly-select">
+          <option value="off">Off (Standard)</option>
+          <option value="3:2">3 : 2</option>
+          <option value="3:4">3 : 4</option>
+          <option value="5:4">5 : 4</option>
+          <option value="7:4">7 : 4</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="hud-overlay">
+      <span id="hud-jitter">Jitter: 0.00ms</span>
+      <span id="hud-backend">Backend: AudioWorklet</span>
+    </div>
+
+    <div id="aria-status" class="visually-hidden" aria-live="polite"></div>
+  </main>
+
+  <script type="module">
+    import { sanitizeParams } from './src/core/contracts.js';
+    import { LookaheadScheduler } from './src/core/scheduler.js';
+    import { createMasterBus } from './src/audio/master-bus.js';
+    import { FallbackVoicePool } from './src/audio/fallback-pool.js';
+    import { ResyncEngine } from './src/core/resync.js';
+    import { TelemetryEngine } from './src/observability/telemetry.js';
+    import { TapTempoAnalyzer } from './src/core/tap-tempo.js';
+    import { PolyrhythmEngine } from './src/core/polyrhythm.js';
+    import { parseAdditiveMeter } from './src/core/additive-meter.js';
+
+    // UI Elements
+    const bpmReadout = document.getElementById('bpm-readout');
+    const bpmSlider = document.getElementById('bpm-slider');
+    const toggleBtn = document.getElementById('toggle-btn');
+    const tapBtn = document.getElementById('tap-btn');
+    const meterSelect = document.getElementById('meter-select');
+    const polySelect = document.getElementById('poly-select');
+    const hudJitter = document.getElementById('hud-jitter');
+    const hudBackend = document.getElementById('hud-backend');
+    const ariaStatus = document.getElementById('aria-status');
+    const canvas = document.getElementById('ring-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // State & Engine Controllers
+    let audioCtx = null;
+    let workletNode = null;
+    let masterBus = null;
+    let fallbackPool = null;
+    let scheduler = null;
+    let resyncEngine = null;
+    let polyrhythmEngine = null;
+    const telemetry = new TelemetryEngine();
+    const tapAnalyzer = new TapTempoAnalyzer();
+
+    let flashIntensity = 0.0;
+    let wakeLock = null;
+
+    // Canvas 2D Ring Renderer
+    function renderVisualizer() {
+      ctx.clearRect(0, 0, 240, 240);
+
+      // Base perimeter ring
+      ctx.beginPath();
+      ctx.arc(120, 120, 100, 0, Math.PI * 2);
+      ctx.strokeStyle = '#222730';
+      ctx.lineWidth = 14;
+      ctx.stroke();
+
+      // Dynamic Beat Flash
+      if (flashIntensity > 0.01) {
+        ctx.beginPath();
+        ctx.arc(120, 120, 100, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(0, 255, 163, ${flashIntensity})`;
+        ctx.lineWidth = 14 + flashIntensity * 8;
+        ctx.stroke();
+        flashIntensity *= 0.85;
+      }
+
+      requestAnimationFrame(renderVisualizer);
+    }
+    requestAnimationFrame(renderVisualizer);
+
+    // Engine Initialization
+    async function initAudio() {
+      if (audioCtx) return;
+      const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioCtxClass({ latencyHint: 'interactive' });
+
+      masterBus = createMasterBus(audioCtx);
+      masterBus.connectDestination();
+
+      fallbackPool = new FallbackVoicePool(audioCtx, masterBus.inputNode);
+
+      try {
+        await audioCtx.audioWorklet.addModule('/src/audio/woodblock-processor.js');
+        workletNode = new AudioWorkletNode(audioCtx, 'woodblock-processor');
+        workletNode.connect(masterBus.inputNode);
+        hudBackend.textContent = 'Backend: AudioWorklet';
+      } catch (e) {
+        console.warn('AudioWorklet unavailable, engaging fallback pool.', e);
+        workletNode = null;
+        hudBackend.textContent = 'Backend: WebAudio Fallback';
+      }
+
+      scheduler = new LookaheadScheduler(audioCtx, workletNode, {
+        bpm: parseFloat(bpmSlider.value)
+      });
+
+      scheduler.onVisualTick = ({ isDownbeat }) => {
+        flashIntensity = isDownbeat ? 1.0 : 0.6;
+        if (navigator.vibrate) {
+          navigator.vibrate(isDownbeat ? 15 : 6);
+        }
+      };
+
+      resyncEngine = new ResyncEngine(audioCtx, {
+        onPauseRequested: () => stopMetronome(),
+        onResumeRequested: () => startMetronome(),
+        onSampleRateChanged: (sr) => masterBus.recomputeFilter(sr)
+      });
+      resyncEngine.attach();
+    }
+
+    async function startMetronome() {
+      await initAudio();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      await resyncEngine.engagePlaybackLock();
+
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch {}
+
+      scheduler.start();
+      toggleBtn.textContent = 'STOP';
+      toggleBtn.classList.remove('primary');
+      toggleBtn.style.background = 'var(--danger)';
+      ariaStatus.textContent = `Metronome active at ${bpmSlider.value} BPM`;
+    }
+
+    function stopMetronome() {
+      if (scheduler) scheduler.stop();
+      if (fallbackPool) fallbackPool.flush();
+      if (wakeLock) {
+        wakeLock.release();
+        wakeLock = null;
+      }
+      toggleBtn.textContent = 'START';
+      toggleBtn.classList.add('primary');
+      toggleBtn.style.background = '';
+      ariaStatus.textContent = 'Metronome stopped';
+    }
+
+    // UI Event Listeners
+    toggleBtn.addEventListener('click', async () => {
+      if (scheduler && scheduler.isRunning) {
+        stopMetronome();
+      } else {
+        await startMetronome();
+      }
+    });
+
+    bpmSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      bpmReadout.textContent = val;
+      if (scheduler) scheduler.updateConfig({ bpm: val });
+      ariaStatus.textContent = `Tempo ${val} BPM`;
+    });
+
+    tapBtn.addEventListener('click', () => {
+      const res = tapAnalyzer.registerTap();
+      if (res.bpm) {
+        bpmSlider.value = res.bpm;
+        bpmReadout.textContent = res.bpm;
+        if (scheduler) scheduler.updateConfig({ bpm: res.bpm });
+        ariaStatus.textContent = `Tap tempo detected ${res.bpm} BPM`;
+      }
+    });
+
+    meterSelect.addEventListener('change', (e) => {
+      if (!scheduler) return;
+      if (e.target.value === 'custom') {
+        const parsed = parseAdditiveMeter('2+3+2/8');
+        scheduler.updateConfig({ beatsPerBar: parsed.totalBeats, subdivision: 1 });
+      } else {
+        const [num, den] = e.target.value.split('/').map(Number);
+        scheduler.updateConfig({ beatsPerBar: num, subdivision: den === 8 ? 2 : 1 });
+      }
+    });
+
+    polySelect.addEventListener('change', (e) => {
+      if (e.target.value === 'off') {
+        polyrhythmEngine = null;
+      } else {
+        const [a, b] = e.target.value.split(':').map(Number);
+        polyrhythmEngine = new PolyrhythmEngine(a, b, parseFloat(bpmSlider.value));
+      }
+    });
+
+    // PWA Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
